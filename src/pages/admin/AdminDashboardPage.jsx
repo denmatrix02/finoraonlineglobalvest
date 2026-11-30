@@ -13,6 +13,7 @@ import {
   DollarSign,
   CheckCircle2,
   AlertCircle,
+  Sparkles,
   Database,
   UserPlus,
   UserMinus,

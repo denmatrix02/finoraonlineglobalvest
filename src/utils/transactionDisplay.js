@@ -88,6 +88,9 @@ function hasInternalAdminText(str = '') {
  */
 export function sanitizeTxForUser(tx) {
   if (!tx) return tx;
+  if (tx.isSimulated || tx.classification === 'simulated' || String(tx.id || '').startsWith('sim_')) {
+    return tx;
+  }
 
   const combinedText = `${tx.category || ''} ${tx.note || ''} ${tx.senderName || ''}`;
   const isLegacyAdminDeposit =

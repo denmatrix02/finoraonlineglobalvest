@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { useBanking } from '../../context/BankingContext';
@@ -12,7 +13,7 @@ import {
   DollarSign,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
+  Database,
   UserPlus,
   UserMinus,
 } from 'lucide-react';
@@ -150,6 +151,12 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 mt-4 md:mt-0">
+            <Link
+              to="/admin/transaction-manager"
+              className="flex items-center gap-2 bg-[#1A1A1A] hover:bg-[#222222] border border-[#262626] text-white px-4 py-2.5 rounded-xl text-xs font-medium transition-all"
+            >
+              <Database size={15} className="text-[#CAFF33]" /> Transaction History Manager
+            </Link>
             <button
               onClick={() => setShowSettingsModal(true)}
               className="flex items-center gap-2 bg-[#1A1A1A] hover:bg-[#222222] border border-[#262626] text-white px-4 py-2.5 rounded-xl text-xs font-medium transition-all"

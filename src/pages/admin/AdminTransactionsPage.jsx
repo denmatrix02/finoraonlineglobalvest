@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { useBanking } from '../../context/BankingContext';
+import { isSimulatedRecord } from '../../utils/transactionGenerator';
 import {
   ArrowLeftRight, Play, CheckCircle2, AlertCircle, Filter,
-  Clock, Building2, Bitcoin, X, Check, ChevronDown, Zap,
+  Clock, Building2, Bitcoin, X, Check, Database, Zap,
 } from 'lucide-react';
 
 const PAGE_TABS = [
@@ -97,15 +99,23 @@ export default function AdminTransactionsPage() {
             <p className="text-sm text-[#8A8A8A] mt-1">Internal ledger and external transfer approvals.</p>
           </div>
 
-          <button
-            onClick={() => {
-              if (users.filter((u) => u.role !== 'admin').length > 0) setSenderId(users.find((u) => u.role !== 'admin').id);
-              setShowSimulateModal(true);
-            }}
-            className="flex items-center gap-2 bg-[#CAFF33] hover:bg-[#b8e820] text-[#111111] font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-lg shadow-[#CAFF33]/10"
-          >
-            <Play size={15} /> Simulate Transfer
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/admin/transaction-manager"
+              className="flex items-center gap-2 bg-[#1A1A1A] hover:bg-[#222222] border border-[#262626] text-white font-medium px-4 py-2.5 rounded-xl text-xs transition-all"
+            >
+              <Database size={15} className="text-[#CAFF33]" /> History Manager
+            </Link>
+            <button
+              onClick={() => {
+                if (users.filter((u) => u.role !== 'admin').length > 0) setSenderId(users.find((u) => u.role !== 'admin').id);
+                setShowSimulateModal(true);
+              }}
+              className="flex items-center gap-2 bg-[#CAFF33] hover:bg-[#b8e820] text-[#111111] font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-lg shadow-[#CAFF33]/10"
+            >
+              <Play size={15} /> Simulate Transfer
+            </button>
+          </div>
         </div>
 
         {/* Page Tabs */}
@@ -162,6 +172,11 @@ export default function AdminTransactionsPage() {
                         </td>
                         <td className="py-4 px-4">
                           <span className="bg-[#262626] text-white px-2.5 py-1 rounded-full text-[11px] font-mono border border-[#333]">{tx.category || tx.type}</span>
+                          {isSimulatedRecord(tx) && (
+                            <span className="ml-1.5 inline-block bg-[#F5A623]/15 text-[#F5A623] border border-[#F5A623]/30 px-2 py-0.5 rounded text-[9px] font-mono font-bold">
+                              {tx.isArchived ? 'ARCHIVED SIM' : 'SIMULATED'}
+                            </span>
+                          )}
                         </td>
                         <td className="py-4 px-4">
                           <p className="font-medium text-white">{tx.senderName}</p>

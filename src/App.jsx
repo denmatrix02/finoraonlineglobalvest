@@ -20,6 +20,7 @@ import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminLoansPage from './pages/admin/AdminLoansPage';
 import AdminTransactionsPage from './pages/admin/AdminTransactionsPage';
 import AdminInboxPage from './pages/admin/AdminInboxPage';
+import AdminTransactionHistoryManagerPage from './pages/admin/AdminTransactionHistoryManagerPage';
 
 // User Portal
 import UserDashboardPage from './pages/user/UserDashboardPage';
@@ -120,6 +121,7 @@ function MainLayout() {
           <Route path="/admin/users" element={<ProtectedAdminRoute><AdminUsersPage /></ProtectedAdminRoute>} />
           <Route path="/admin/loans" element={<ProtectedAdminRoute><AdminLoansPage /></ProtectedAdminRoute>} />
           <Route path="/admin/transactions" element={<ProtectedAdminRoute><AdminTransactionsPage /></ProtectedAdminRoute>} />
+          <Route path="/admin/transaction-manager" element={<ProtectedAdminRoute><AdminTransactionHistoryManagerPage /></ProtectedAdminRoute>} />
           <Route path="/admin/inbox" element={<ProtectedAdminRoute><AdminInboxPage /></ProtectedAdminRoute>} />
 
           {/* ── User Portal ── */}

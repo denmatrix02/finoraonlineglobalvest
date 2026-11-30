@@ -9,8 +9,9 @@ import StatusBadge from '../../components/user/StatusBadge';
 import TxDetailModal from '../../components/user/TxDetailModal';
 import { useAuth } from '../../context/AuthContext';
 import { useBanking } from '../../context/BankingContext';
+import { isSimulatedRecord } from '../../utils/transactionGenerator';
 
-const FILTERS = ['All', 'Sent', 'Received', 'Deposits', 'Cards', 'Loans', 'Savings'];
+const FILTERS = ['All', 'Genuine', 'Simulated', 'Sent', 'Received', 'Deposits', 'Cards', 'Loans', 'Savings'];
 
 const TYPE_ICON = {
   transfer: { icon: ArrowUpRight, sentColor: 'text-[#FF5555]', receivedColor: 'text-[#CAFF33]', sentBg: 'bg-[#FF5555]/10 border-[#FF5555]/20', receivedBg: 'bg-[#CAFF33]/10 border-[#CAFF33]/20' },
@@ -50,7 +51,7 @@ function getTxMeta(tx, userId) {
     Icon = ArrowUpRight;
     iconClass = 'text-[#FF5555]';
     bgClass = 'bg-[#FF5555]/10 border-[#FF5555]/20';
-    label = tx.category || 'Withdrawal';
+    label = tx.recipientName ? `${tx.category || 'Withdrawal'} · ${tx.recipientName}` : (tx.category || 'Withdrawal');
   } else {
     Icon = PiggyBank;
     iconClass = isDebit ? 'text-[#FF5555]' : 'text-[#CAFF33]';
@@ -65,6 +66,8 @@ function getTxMeta(tx, userId) {
 
 function filterTx(tx, activeFilter, userId) {
   switch (activeFilter) {
+    case 'Genuine': return !isSimulatedRecord(tx);
+    case 'Simulated': return isSimulatedRecord(tx);
     case 'Sent': return tx.type === 'transfer' && tx.senderId === userId;
     case 'Received': return tx.type === 'transfer' && tx.recipientId === userId && tx.senderId !== userId;
     case 'Deposits': return tx.type === 'deposit';
@@ -99,11 +102,15 @@ export default function UserStatementsPage() {
       );
     });
 
-  const totalCredit = filtered.reduce((sum, tx) => {
+  const summarySource = filter === 'Simulated'
+    ? filtered
+    : filtered.filter((tx) => !isSimulatedRecord(tx));
+
+  const totalCredit = summarySource.reduce((sum, tx) => {
     const { direction } = getTxMeta(tx, currentUser?.id);
     return direction === 'credit' ? sum + tx.amount : sum;
   }, 0);
-  const totalDebit = filtered.reduce((sum, tx) => {
+  const totalDebit = summarySource.reduce((sum, tx) => {
     const { direction } = getTxMeta(tx, currentUser?.id);
     return direction === 'debit' ? sum + tx.amount : sum;
   }, 0);
@@ -181,6 +188,7 @@ export default function UserStatementsPage() {
                 filtered.slice(0, showCount).map((tx) => {
                   const { Icon, iconClass, bgClass, label, direction } = getTxMeta(tx, currentUser?.id);
                   const displayNote = tx.note || tx.category;
+                  const isSim = isSimulatedRecord(tx);
 
                   return (
                     <button
@@ -192,7 +200,14 @@ export default function UserStatementsPage() {
                         <Icon size={13} className={iconClass} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-medium text-white font-['Inter'] truncate group-hover:text-[#CAFF33] transition-colors">{label}</p>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="text-[13px] font-medium text-white font-['Inter'] truncate group-hover:text-[#CAFF33] transition-colors">{label}</p>
+                          {isSim && (
+                            <span className="shrink-0 text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-[4px] bg-[#F5A623]/12 border border-[#F5A623]/30 text-[#F5A623]">
+                              Simulated
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[10px] text-[#444] font-['Inter'] truncate">{tx.timestamp} · {displayNote}</p>
                         <p className="text-[9px] text-[#333] font-mono-figures mt-0.5">{tx.id}</p>
                       </div>

@@ -12,6 +12,10 @@ import {
   getFundingSource,
   sanitizeTxForUser,
 } from '../utils/transactionDisplay';
+import {
+  isSimulatedRecord,
+  generateSimulatedBatch,
+} from '../utils/transactionGenerator';
 
 const BankingContext = createContext();
 
@@ -48,6 +52,42 @@ const dedupeById = (list) => {
 };
 
 const CARDS_STORAGE_KEY = 'finora_virtual_cards_v1';
+const SIM_META_STORAGE_KEY = 'finora_sim_meta_v1';
+const SIM_RECORDS_STORAGE_KEY = 'finora_sim_records_v1';
+
+const loadSimMeta = () => {
+  try {
+    const raw = localStorage.getItem(SIM_META_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveSimMeta = (metaMap) => {
+  try {
+    localStorage.setItem(SIM_META_STORAGE_KEY, JSON.stringify(metaMap));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+const loadCachedSimRecords = () => {
+  try {
+    const raw = localStorage.getItem(SIM_RECORDS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveCachedSimRecords = (records) => {
+  try {
+    localStorage.setItem(SIM_RECORDS_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
 
 const loadCachedCards = () => {
   try {
@@ -71,7 +111,7 @@ export function BankingProvider({ children }) {
 
   const [accounts, setAccounts] = useState({});
   const [savingsMeta, setSavingsMeta] = useState({});
-  const [transactions, setTransactions] = useState([]);
+  const [transactions, setTransactions] = useState(() => loadCachedSimRecords());
   const [loans, setLoans] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
@@ -102,12 +142,39 @@ export function BankingProvider({ children }) {
 
         const { data: txData } = await supabase.from('transactions').select('*');
         if (txData) {
-          setTransactions(dedupeById(txData.map(t => ({
-            id: t.id, timestamp: t.timestamp, type: t.type, category: t.category,
-            senderId: t.sender_id, senderName: t.sender_name, senderAccount: t.sender_account,
-            recipientId: t.recipient_id, recipientName: t.recipient_name, recipientAccount: t.recipient_account,
-            amount: t.amount, status: t.status, failureReason: t.failure_reason, note: t.note
-          }))));
+          const simMeta = loadSimMeta();
+          const cachedSim = loadCachedSimRecords();
+          const mappedDb = txData.map((t) => {
+            const localM = simMeta[t.id] || {};
+            const sim = isSimulatedRecord(t);
+            return {
+              id: t.id,
+              timestamp: t.timestamp,
+              type: t.type,
+              category: t.category,
+              senderId: t.sender_id,
+              senderName: t.sender_name,
+              senderAccount: t.sender_account,
+              recipientId: t.recipient_id,
+              recipientName: t.recipient_name,
+              recipientAccount: t.recipient_account,
+              amount: parseFloat(t.amount || 0),
+              status: t.status,
+              failureReason: t.failure_reason,
+              note: t.note,
+              isSimulated: sim,
+              classification: sim ? 'simulated' : 'genuine',
+              simCategory: t.sim_category || localM.simCategory || null,
+              batchId: t.batch_id || localM.batchId || null,
+              batchLabel: t.batch_label || localM.batchLabel || null,
+              targetUserId: t.target_user_id || localM.targetUserId || (sim ? (t.sender_id || t.recipient_id) : null),
+              isArchived: Boolean(t.is_archived ?? localM.isArchived ?? false),
+              generatedBy: t.generated_by || localM.generatedBy || null,
+            };
+          });
+          const dbIds = new Set(mappedDb.map((d) => d.id));
+          const localOnlySims = cachedSim.filter((c) => !dbIds.has(c.id));
+          setTransactions(dedupeById([...localOnlySims, ...mappedDb]));
         }
 
         const { data: loanData } = await supabase.from('loans').select('*');
@@ -301,7 +368,15 @@ export function BankingProvider({ children }) {
     if (!currentUser) return [];
     if (currentUser.role === 'admin') return transactions;
     return transactions
-      .filter((tx) => tx.senderId === currentUser.id || tx.recipientId === currentUser.id)
+      .filter((tx) => {
+        if (tx.isArchived) return false;
+        if (isSimulatedRecord(tx)) {
+          return tx.targetUserId
+            ? tx.targetUserId === currentUser.id
+            : (tx.senderId === currentUser.id || tx.recipientId === currentUser.id);
+        }
+        return tx.senderId === currentUser.id || tx.recipientId === currentUser.id;
+      })
       .map(sanitizeTxForUser);
   };
 
@@ -516,14 +591,16 @@ export function BankingProvider({ children }) {
           };
         }
         if (tx.status === 'Failed') {
-          const sAcc = accounts[tx.senderId];
-          const rAcc = accounts[tx.recipientId];
-          if (sAcc && rAcc) {
-            setAccounts((prev2) => ({
-              ...prev2,
-              [tx.senderId]: { ...sAcc, checking: sAcc.checking + tx.amount },
-              [tx.recipientId]: { ...rAcc, checking: Math.max(0, rAcc.checking - tx.amount) },
-            }));
+          if (!isSimulatedRecord(tx)) {
+            const sAcc = accounts[tx.senderId];
+            const rAcc = accounts[tx.recipientId];
+            if (sAcc && rAcc) {
+              setAccounts((prev2) => ({
+                ...prev2,
+                [tx.senderId]: { ...sAcc, checking: sAcc.checking + tx.amount },
+                [tx.recipientId]: { ...rAcc, checking: Math.max(0, rAcc.checking - tx.amount) },
+              }));
+            }
           }
           const { failureReason: _fr, ...rest } = tx;
           return { ...rest, status: 'Completed' };
@@ -538,25 +615,27 @@ export function BankingProvider({ children }) {
       newStatus = 'Failed';
       const reason = FAILURE_REASONS[Math.floor(Math.random() * FAILURE_REASONS.length)];
       const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 16);
-      setNotifications((prev) => [
-        {
-          id: `notif_fail_s_${Date.now()}`,
-          userId: tx.senderId,
-          type: 'transfer_failed',
-          title: 'Transfer Failed',
-          message: `Your transfer of $${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} to ${tx.recipientName} has failed. Reason: ${reason}`,
-          timestamp, read: false,
-        },
-        {
-          id: `notif_fail_r_${Date.now()}`,
-          userId: tx.recipientId,
-          type: 'transfer_failed',
-          title: 'Incoming Transfer Failed',
-          message: `A transfer of $${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} from ${tx.senderName} has failed. Reason: ${reason}`,
-          timestamp, read: false,
-        },
-        ...prev,
-      ]);
+      if (!isSimulatedRecord(tx)) {
+        setNotifications((prev) => [
+          {
+            id: `notif_fail_s_${Date.now()}`,
+            userId: tx.senderId,
+            type: 'transfer_failed',
+            title: 'Transfer Failed',
+            message: `Your transfer of $${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} to ${tx.recipientName} has failed. Reason: ${reason}`,
+            timestamp, read: false,
+          },
+          {
+            id: `notif_fail_r_${Date.now()}`,
+            userId: tx.recipientId,
+            type: 'transfer_failed',
+            title: 'Incoming Transfer Failed',
+            message: `A transfer of $${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} from ${tx.senderName} has failed. Reason: ${reason}`,
+            timestamp, read: false,
+          },
+          ...prev,
+        ]);
+      }
     } else if (tx && tx.status === 'Failed') {
       newStatus = 'Completed';
     }
@@ -1784,6 +1863,306 @@ export function BankingProvider({ children }) {
     }
   };
 
+  // ─── Admin: Simulated Transaction History Generator & Manager ─────────────
+
+  const persistSimState = (txList) => {
+    const simOnly = txList.filter(isSimulatedRecord);
+    saveCachedSimRecords(simOnly);
+    const meta = {};
+    simOnly.forEach((tx) => {
+      meta[tx.id] = {
+        simCategory: tx.simCategory,
+        batchId: tx.batchId,
+        batchLabel: tx.batchLabel,
+        targetUserId: tx.targetUserId,
+        isArchived: Boolean(tx.isArchived),
+        generatedBy: tx.generatedBy,
+      };
+    });
+    saveSimMeta(meta);
+  };
+
+  const generateSimulatedHistory = async ({
+    targetUsers = [],
+    countPerUser = 10,
+    categories = [],
+    dateFrom = '',
+    dateTo = '',
+    minAmount = '',
+    maxAmount = '',
+    statusMode = 'realistic',
+    batchLabel = '',
+  }) => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('Only administrators can generate simulated transaction histories.');
+    }
+    const validTargets = Array.isArray(targetUsers)
+      ? targetUsers.filter((u) => u?.id)
+      : [];
+    if (validTargets.length === 0) {
+      throw new Error('Select at least one registered user.');
+    }
+
+    const generatedBatches = [];
+    let allNewRecords = [];
+
+    for (const targetUser of validTargets) {
+      const batchResult = generateSimulatedBatch({
+        targetUser,
+        count: countPerUser,
+        categories,
+        dateFrom,
+        dateTo,
+        minAmount,
+        maxAmount,
+        statusMode,
+        batchLabel,
+        generatedBy: currentUser.email || 'admin',
+      });
+      generatedBatches.push({
+        batchId: batchResult.batchId,
+        batchLabel: batchResult.batchLabel,
+        userId: targetUser.id,
+        count: batchResult.records.length,
+      });
+      allNewRecords = allNewRecords.concat(batchResult.records);
+    }
+
+    allNewRecords.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    setTransactions((prev) => {
+      const merged = dedupeById([...allNewRecords, ...prev]);
+      persistSimState(merged);
+      return merged;
+    });
+
+    dispatchSuccess({
+      title: 'Simulated History Generated',
+      message: `Generated ${allNewRecords.length} simulated records across ${validTargets.length} ${validTargets.length === 1 ? 'user' : 'users'} (0 balance impact).`,
+    });
+
+    if (!IS_MOCK_ENV && allNewRecords.length > 0) {
+      (async () => {
+        try {
+          const fullRows = allNewRecords.map((tx) => ({
+            id: tx.id,
+            timestamp: tx.timestamp,
+            type: tx.type,
+            category: tx.category,
+            sender_id: tx.senderId,
+            sender_name: tx.senderName,
+            sender_account: tx.senderAccount,
+            recipient_id: tx.recipientId,
+            recipient_name: tx.recipientName,
+            recipient_account: tx.recipientAccount,
+            amount: tx.amount,
+            status: tx.status,
+            note: tx.note,
+            failure_reason: tx.failureReason || null,
+            is_simulated: true,
+            record_classification: 'simulated',
+            sim_category: tx.simCategory,
+            batch_id: tx.batchId,
+            batch_label: tx.batchLabel,
+            target_user_id: tx.targetUserId,
+            is_archived: false,
+            generated_by: tx.generatedBy,
+          }));
+
+          const { error: fullErr } = await supabase.from('transactions').insert(fullRows);
+          if (fullErr) {
+            // Fallback to existing base schema columns while keeping permanent sim_ ID prefix
+            const baseRows = allNewRecords.map((tx) => ({
+              id: tx.id,
+              timestamp: tx.timestamp,
+              type: tx.type,
+              category: tx.category,
+              sender_id: tx.senderId,
+              sender_name: tx.senderName,
+              sender_account: tx.senderAccount,
+              recipient_id: tx.recipientId,
+              recipient_name: tx.recipientName,
+              recipient_account: tx.recipientAccount,
+              amount: tx.amount,
+              status: tx.status,
+              note: tx.note,
+              failure_reason: tx.failureReason || null,
+            }));
+            const { error: baseErr } = await supabase.from('transactions').insert(baseRows);
+            if (baseErr) {
+              console.warn('[generateSimulatedHistory] DB insert notice (non-fatal):', baseErr.message || baseErr);
+            }
+          }
+        } catch (err) {
+          console.warn('[generateSimulatedHistory] Background sync warning (non-fatal):', err.message || err);
+        }
+      })();
+    }
+
+    return {
+      batches: generatedBatches,
+      records: allNewRecords,
+    };
+  };
+
+  const updateSimulatedTransaction = async (txId, updates = {}) => {
+    const existing = transactions.find((t) => t.id === txId);
+    if (!existing) throw new Error('Transaction record not found.');
+    if (!isSimulatedRecord(existing)) {
+      throw new Error('Genuine financial records are protected and cannot be edited.');
+    }
+
+    const parsedAmount =
+      updates.amount !== undefined ? parseFloat(updates.amount) : existing.amount;
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      throw new Error('Enter a valid amount greater than $0.00.');
+    }
+
+    const isCredit = existing.recipientId && existing.recipientId === existing.targetUserId;
+    const updatedTx = {
+      ...existing,
+      amount: Math.round(parsedAmount * 100) / 100,
+      status: ['Completed', 'Pending', 'Failed'].includes(updates.status)
+        ? updates.status
+        : existing.status,
+      note: updates.note !== undefined ? String(updates.note) : existing.note,
+      timestamp: updates.timestamp || existing.timestamp,
+      category: updates.category || existing.category,
+      simCategory: updates.simCategory || existing.simCategory,
+      failureReason:
+        (updates.status || existing.status) === 'Failed'
+          ? (updates.failureReason || existing.failureReason || 'Simulated declined authorization.')
+          : null,
+      senderName: isCredit && updates.counterpartyName !== undefined
+        ? updates.counterpartyName
+        : existing.senderName,
+      senderAccount: isCredit && updates.counterpartyAccount !== undefined
+        ? updates.counterpartyAccount
+        : existing.senderAccount,
+      recipientName: !isCredit && updates.counterpartyName !== undefined
+        ? updates.counterpartyName
+        : existing.recipientName,
+      recipientAccount: !isCredit && updates.counterpartyAccount !== undefined
+        ? updates.counterpartyAccount
+        : existing.recipientAccount,
+      // Enforce immutable simulation classification
+      isSimulated: true,
+      classification: 'simulated',
+    };
+
+    setTransactions((prev) => {
+      const next = prev.map((t) => (t.id === txId ? updatedTx : t));
+      persistSimState(next);
+      return next;
+    });
+
+    dispatchSuccess({
+      title: 'Simulated Record Updated',
+      message: `Updated ${txId} (real account balances remain untouched).`,
+    });
+
+    if (!IS_MOCK_ENV) {
+      (async () => {
+        try {
+          await supabase
+            .from('transactions')
+            .update({
+              amount: updatedTx.amount,
+              status: updatedTx.status,
+              note: updatedTx.note,
+              timestamp: updatedTx.timestamp,
+              category: updatedTx.category,
+              sender_name: updatedTx.senderName,
+              sender_account: updatedTx.senderAccount,
+              recipient_name: updatedTx.recipientName,
+              recipient_account: updatedTx.recipientAccount,
+              failure_reason: updatedTx.failureReason,
+            })
+            .eq('id', txId);
+        } catch (err) {
+          console.warn('[updateSimulatedTransaction] DB sync notice (non-fatal):', err.message || err);
+        }
+      })();
+    }
+
+    return updatedTx;
+  };
+
+  const setSimulatedArchiveStatus = async (txIds = [], archived = true) => {
+    const idSet = new Set(Array.isArray(txIds) ? txIds : [txIds]);
+    const eligibleIds = transactions
+      .filter((t) => idSet.has(t.id) && isSimulatedRecord(t))
+      .map((t) => t.id);
+
+    if (eligibleIds.length === 0) {
+      throw new Error('Only simulated records are eligible for archiving.');
+    }
+
+    const eligibleSet = new Set(eligibleIds);
+    setTransactions((prev) => {
+      const next = prev.map((t) =>
+        eligibleSet.has(t.id) ? { ...t, isArchived: Boolean(archived) } : t
+      );
+      persistSimState(next);
+      return next;
+    });
+
+    dispatchSuccess({
+      title: archived ? 'Records Archived' : 'Records Restored',
+      message: `${eligibleIds.length} simulated ${eligibleIds.length === 1 ? 'record' : 'records'} ${archived ? 'archived' : 'restored'}.`,
+    });
+
+    if (!IS_MOCK_ENV) {
+      (async () => {
+        try {
+          await supabase
+            .from('transactions')
+            .update({ is_archived: Boolean(archived) })
+            .in('id', eligibleIds);
+        } catch (err) {
+          console.warn('[setSimulatedArchiveStatus] DB sync notice (non-fatal):', err.message || err);
+        }
+      })();
+    }
+
+    return eligibleIds.length;
+  };
+
+  const deleteSimulatedTransactions = async (txIds = []) => {
+    const idSet = new Set(Array.isArray(txIds) ? txIds : [txIds]);
+    const eligibleIds = transactions
+      .filter((t) => idSet.has(t.id) && isSimulatedRecord(t))
+      .map((t) => t.id);
+
+    if (eligibleIds.length === 0) {
+      throw new Error('Only simulated records are eligible for deletion. Genuine records remain protected.');
+    }
+
+    const eligibleSet = new Set(eligibleIds);
+    setTransactions((prev) => {
+      const next = prev.filter((t) => !eligibleSet.has(t.id));
+      persistSimState(next);
+      return next;
+    });
+
+    dispatchSuccess({
+      title: 'Simulated Records Deleted',
+      message: `Removed ${eligibleIds.length} simulated ${eligibleIds.length === 1 ? 'record' : 'records'} (genuine balances & records untouched).`,
+    });
+
+    if (!IS_MOCK_ENV) {
+      (async () => {
+        try {
+          await supabase.from('transactions').delete().in('id', eligibleIds);
+        } catch (err) {
+          console.warn('[deleteSimulatedTransactions] DB delete notice (non-fatal):', err.message || err);
+        }
+      })();
+    }
+
+    return eligibleIds.length;
+  };
+
   return (
     <BankingContext.Provider
       value={{
@@ -1797,6 +2176,7 @@ export function BankingProvider({ children }) {
         submitExternalTransfer, resolveExternalTransfer,
         issueVirtualCard, fundVirtualCard, unloadVirtualCard, toggleFreezeVirtualCard,
         updateVirtualCardControls, chargeVirtualCard, terminateVirtualCard,
+        generateSimulatedHistory, updateSimulatedTransaction, setSimulatedArchiveStatus, deleteSimulatedTransactions,
         markNotificationRead, markAllNotificationsRead,
         updateSettings,
       }}

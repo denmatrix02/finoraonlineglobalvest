@@ -5,10 +5,9 @@ import {
   Users,
   ArrowLeftRight,
   Landmark,
-  Settings,
+  Database,
   ShieldCheck,
   LogOut,
-  Sparkles,
   MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -24,6 +23,7 @@ export default function AdminSidebar() {
     { path: '/admin/users', label: 'User Management', icon: Users },
     { path: '/admin/loans', label: 'Loan Underwriting', icon: Landmark },
     { path: '/admin/transactions', label: 'System Audit & Transfers', icon: ArrowLeftRight },
+    { path: '/admin/transaction-manager', label: 'Transaction History Manager', icon: Database },
     { path: '/admin/inbox', label: 'Support Inbox', icon: MessageSquare, badge: totalAdminUnread },
   ];
 

@@ -376,6 +376,23 @@ CREATE POLICY "allow_all_anon" ON public.external_transfers   FOR ALL USING (tru
 CREATE POLICY "allow_all_anon" ON public.virtual_cards        FOR ALL USING (true) WITH CHECK (true);
 
 -- ============================================================
+--  EXTENSION: Simulated Transaction History Columns & Audit Log
+-- ============================================================
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS is_simulated          BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS record_classification TEXT NOT NULL DEFAULT 'genuine' CHECK (record_classification IN ('genuine','simulated')),
+  ADD COLUMN IF NOT EXISTS sim_category          TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS batch_id              TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS batch_label           TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS target_user_id        TEXT DEFAULT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS is_archived           BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS generated_by          TEXT DEFAULT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_is_simulated ON public.transactions(is_simulated);
+CREATE INDEX IF NOT EXISTS idx_transactions_batch_id     ON public.transactions(batch_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_target_user  ON public.transactions(target_user_id);
+
+-- ============================================================
 --  PERMISSIONS & GRANTS (Required for PostgREST & Supabase API)
 -- ============================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

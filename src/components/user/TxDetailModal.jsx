@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import StatusBadge from './StatusBadge';
 import MonoAmount from './MonoAmount';
 import { sanitizeTxForUser } from '../../utils/transactionDisplay';
-import { isSimulatedRecord } from '../../utils/transactionGenerator';
 
 const TYPE_ICONS = {
   transfer: { sent: ArrowUpRight, received: ArrowDownLeft },
@@ -17,7 +16,6 @@ export default function TxDetailModal({ tx: rawTx, currentUserId, onClose }) {
   const navigate = useNavigate();
   if (!rawTx) return null;
   const tx = sanitizeTxForUser(rawTx);
-  const isSim = isSimulatedRecord(tx);
 
   const handleContactSupport = () => {
     onClose();
@@ -67,11 +65,6 @@ export default function TxDetailModal({ tx: rawTx, currentUserId, onClose }) {
               sign
             />
             <StatusBadge status={tx.status} size="md" />
-            {isSim && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#F5A623]/12 border border-[#F5A623]/30 text-[#F5A623] text-[10px] font-mono uppercase">
-                Simulated Record · Non-Balance Testing Data
-              </span>
-            )}
           </div>
 
           {/* Failure reason */}
@@ -87,13 +80,6 @@ export default function TxDetailModal({ tx: rawTx, currentUserId, onClose }) {
           {/* Details grid */}
           <div className="space-y-3 text-sm">
             <DetailRow label="Transaction ID" value={tx.id} mono />
-            <DetailRow
-              label="Classification"
-              value={isSim ? 'Simulated (Testing · Zero Balance Impact)' : 'Genuine Financial Record'}
-            />
-            {isSim && tx.batchLabel && (
-              <DetailRow label="Simulation Batch" value={`${tx.batchLabel} (${tx.batchId})`} mono />
-            )}
             <DetailRow label="Date & Time" value={tx.timestamp} />
             <DetailRow label="Type" value={tx.category || 'Account Deposit'} />
             <div className="h-px bg-[#262626]" />

@@ -2031,7 +2031,7 @@ export function BankingProvider({ children }) {
       simCategory: updates.simCategory || existing.simCategory,
       failureReason:
         (updates.status || existing.status) === 'Failed'
-          ? (updates.failureReason || existing.failureReason || 'Simulated declined authorization.')
+          ? (updates.failureReason || existing.failureReason || 'Authorization declined by clearing network.')
           : null,
       senderName: isCredit && updates.counterpartyName !== undefined
         ? updates.counterpartyName

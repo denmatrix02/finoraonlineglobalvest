@@ -12,7 +12,6 @@ import TxDetailModal from '../../components/user/TxDetailModal';
 import UserAvatar from '../../components/user/UserAvatar';
 import { useAuth } from '../../context/AuthContext';
 import { useBanking } from '../../context/BankingContext';
-import { isSimulatedRecord } from '../../utils/transactionGenerator';
 import logoImg from '../../assets/logo-30_3x.png';
 
 /**
@@ -423,7 +422,6 @@ export default function UserDashboardPage() {
                 ) : (
                   recentTx.map((tx) => {
                     const isDebit = tx.senderId === currentUser?.id && tx.recipientId !== currentUser?.id;
-                    const isSim = isSimulatedRecord(tx);
                     return (
                       <button
                         key={tx.id}
@@ -438,16 +436,9 @@ export default function UserDashboardPage() {
                           {isDebit ? <ArrowUpRight size={14} /> : <ArrowDownLeft size={14} />}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <p className="text-[13px] font-medium text-white font-['Inter'] truncate">
-                              {isDebit ? `To ${tx.recipientName}` : `From ${tx.senderName}`}
-                            </p>
-                            {isSim && (
-                              <span className="shrink-0 text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-[4px] bg-[#F5A623]/12 border border-[#F5A623]/30 text-[#F5A623]">
-                                Simulated
-                              </span>
-                            )}
-                          </div>
+                          <p className="text-[13px] font-medium text-white font-['Inter'] truncate">
+                            {isDebit ? `To ${tx.recipientName}` : `From ${tx.senderName}`}
+                          </p>
                           <p className="text-[10px] text-[#555] font-['Inter'] truncate">
                             {tx.timestamp} · {tx.note || tx.category}
                           </p>

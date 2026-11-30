@@ -186,9 +186,9 @@ function pickStatus(statusMode = 'realistic') {
 }
 
 const SIM_FAILURE_REASONS = [
-  'Simulated decline — insufficient POS authorization.',
-  'Simulated hold — flagged for verification check.',
-  'Simulated timeout — clearing gateway retry required.',
+  'POS authorization declined — card issuer verification failed.',
+  'Security hold — transaction flagged for verification check.',
+  'Clearing gateway timeout — please retry transfer.',
 ];
 
 /**

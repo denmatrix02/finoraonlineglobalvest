@@ -26,7 +26,7 @@ file_size_limit = "50MiB"
 
 [auth]
 site_url = "https://finoraglobalvest.org"
-additional_redirect_urls = ["https://finoraglobalvest.org", "https://www.finoraglobalvest.org", "https://finoraonlineglobalvest.pages.dev", "https://finoraonlineglobalvest.vercel.app", "http://localhost:5173"]
+additional_redirect_urls = ["https://finoraglobalvest.org", "https://www.finoraglobalvest.org", "https://finoraonlineglobalvest.denmatrix02.workers.dev", "https://finoraonlineglobalvest.vercel.app", "http://localhost:5173"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10

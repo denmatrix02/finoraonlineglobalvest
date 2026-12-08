@@ -39,7 +39,7 @@ async function callEdgeFunction(functionName, payload) {
 }
 
 /**
- * Sends a 6-digit OTP to the user's registered email via Cloudflare Pages Function (/api/send-otp)
+ * Sends a 6-digit OTP to the user's registered email via Cloudflare Worker (/api/send-otp)
  * or falls back to Supabase Edge Functions.
  */
 export async function sendOtpEmail({ email, transactionId, amount, recipientName, otpCode }) {
@@ -58,7 +58,7 @@ export async function sendOtpEmail({ email, transactionId, amount, recipientName
     return { success: true, message: 'Mock OTP dispatched.' };
   }
 
-  // 1. Try Cloudflare Pages Function first (/api/send-otp)
+  // 1. Try Cloudflare Worker first (/api/send-otp)
   try {
     const res = await fetch('/api/send-otp', {
       method: 'POST',

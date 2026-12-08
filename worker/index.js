@@ -19,12 +19,7 @@ function jsonResponse(payload, status) {
   });
 }
 
-/**
- * Cloudflare Pages Function handler for POST /api/send-otp.
- * Dispatches FINORA transfer authorization OTP emails via Resend.
- */
-export async function onRequest(context) {
-  const { request, env } = context;
+async function handleSendOtp(request, env) {
   const method = request.method;
 
   if (method === 'OPTIONS') {
@@ -178,3 +173,22 @@ export async function onRequest(context) {
     return jsonResponse({ error: error.message || 'Internal server error.' }, 500);
   }
 }
+
+export default {
+  /**
+   * Cloudflare Worker entrypoint handling /api/* endpoints and delegating SPA routes to static assets.
+   */
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/send-otp') {
+      return handleSendOtp(request, env);
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};

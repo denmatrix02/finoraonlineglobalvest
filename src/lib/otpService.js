@@ -159,7 +159,7 @@ export async function initiateTransferOtp({
     details: `Generated 5-min OTP for ${pendingTx.category} of $${parsedAmount}`,
   });
 
-  // Dispatch OTP email via Cloudflare Pages Function / Resend
+  // Dispatch OTP email via Cloudflare Worker / Resend
   if (!IS_MOCK_ENV) {
     try {
       await sendOtpEmail({
@@ -266,7 +266,7 @@ export async function resendTransferOtp({ transactionId, currentUser }) {
     details: 'Resent fresh 6-digit OTP to user email',
   });
 
-  // Re-dispatch via Cloudflare Pages Function / Resend
+  // Re-dispatch via Cloudflare Worker / Resend
   const pendingTx = memoryData?.pendingTx || {};
   if (!IS_MOCK_ENV) {
     await sendOtpEmail({

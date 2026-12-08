@@ -162,6 +162,9 @@ async function handleSendOtp(request, env) {
       return jsonResponse({ error: data?.message || 'Failed to dispatch email via Resend.' }, resp.status);
     }
 
+    const emailDomain = String(email).includes('@') ? String(email).split('@')[1] : 'unknown';
+    console.log('[send-otp api] Dispatched via Resend:', { id: data?.id, toDomain: emailDomain, transactionId });
+
     return jsonResponse({
       success: true,
       message: 'OTP email dispatched successfully.',

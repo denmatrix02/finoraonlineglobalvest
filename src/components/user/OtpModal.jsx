@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Lock, Mail, RefreshCw, X, AlertCircle, Loader2, KeyRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { verifyTransferOtp } from '../../lib/otpService';
-import { sendOtpEmail } from '../../lib/emailService';
+import { verifyTransferOtp, resendTransferOtp } from '../../lib/otpService';
 
 export default function OtpModal({
   isOpen,
@@ -109,10 +108,10 @@ export default function OtpModal({
     setInfoNotice('');
 
     try {
-      // Call the edge function to generate a new hashed OTP and send the email
-      await sendOtpEmail({
-        email: currentUser?.email,
+      // Generate a fresh hashed OTP and dispatch via Cloudflare Worker / Resend
+      await resendTransferOtp({
         transactionId,
+        currentUser,
         amount: amount || 0,
         recipientName: recipientName || 'Recipient',
       });

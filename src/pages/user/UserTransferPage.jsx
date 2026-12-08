@@ -11,8 +11,7 @@ import StatusBadge from '../../components/user/StatusBadge';
 import OtpModal from '../../components/user/OtpModal';
 import { useAuth } from '../../context/AuthContext';
 import { useBanking } from '../../context/BankingContext';
-import { initiateTransferOtp, fetchPendingTransactions, cancelPendingTransaction } from '../../lib/otpService';
-import { sendOtpEmail } from '../../lib/emailService';
+import { initiateTransferOtp, resendTransferOtp, fetchPendingTransactions, cancelPendingTransaction } from '../../lib/otpService';
 import { supabase } from '../../lib/supabase';
 
 const STEPS = ['Recipient', 'Amount', 'Review', 'Success'];
@@ -213,10 +212,9 @@ export default function UserTransferPage() {
     setResumingId(tx.id);
     try {
       // Re-dispatch a fresh OTP for the existing transaction ID.
-      // The edge function handles the 60s cooldown and upserts the new hash.
-      await sendOtpEmail({
-        email: currentUser.email,
+      await resendTransferOtp({
         transactionId: tx.id,
+        currentUser,
         amount: tx.amount,
         recipientName: tx.recipientName,
       });

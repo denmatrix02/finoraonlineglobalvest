@@ -69,6 +69,9 @@ export async function sendOtpEmail({ email, transactionId, amount, recipientName
       const data = await res.json();
       console.log('✅ [emailService] OTP email dispatched via /api/send-otp:', data);
       return data;
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      console.warn('[emailService] /api/send-otp returned error:', res.status, errData);
     }
   } catch (apiErr) {
     console.warn('[emailService] /api/send-otp fetch notice:', apiErr.message);

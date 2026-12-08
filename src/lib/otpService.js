@@ -189,7 +189,7 @@ export async function initiateTransferOtp({
 /**
  * Resends a completely new OTP, enforcing a 60-second cooldown timer.
  */
-export async function resendTransferOtp({ transactionId, currentUser }) {
+export async function resendTransferOtp({ transactionId, currentUser, amount, recipientName }) {
   if (!transactionId || !currentUser) {
     throw new Error('Invalid request parameters.');
   }
@@ -272,8 +272,8 @@ export async function resendTransferOtp({ transactionId, currentUser }) {
     await sendOtpEmail({
       email: currentUser.email,
       transactionId,
-      amount: pendingTx.amount || 0,
-      recipientName: pendingTx.recipientName || 'Recipient',
+      amount: amount ?? pendingTx.amount ?? 0,
+      recipientName: recipientName || pendingTx.recipientName || 'Recipient',
       otpCode: rawOtpCode,
     });
   } else {

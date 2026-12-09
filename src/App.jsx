@@ -1,38 +1,38 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import AppLoader from './components/shared/AppLoader';
 import SuccessModal from './components/user/SuccessModal';
 
-// Public Pages
+// Public Pages (HomePage eager for instant landing load; remaining routes lazy-loaded)
 import HomePage from './pages/HomePage';
-import AboutPage from './pages/AboutPage';
-import LoginPage from './pages/LoginPage';
-import SignUpPage from './pages/SignUpPage';
-import SecurityPage from './pages/SecurityPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const SignUpPage = lazy(() => import('./pages/SignUpPage'));
+const SecurityPage = lazy(() => import('./pages/SecurityPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 
 // Admin Suite
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminUsersPage from './pages/admin/AdminUsersPage';
-import AdminLoansPage from './pages/admin/AdminLoansPage';
-import AdminTransactionsPage from './pages/admin/AdminTransactionsPage';
-import AdminInboxPage from './pages/admin/AdminInboxPage';
-import AdminTransactionHistoryManagerPage from './pages/admin/AdminTransactionHistoryManagerPage';
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AdminLoansPage = lazy(() => import('./pages/admin/AdminLoansPage'));
+const AdminTransactionsPage = lazy(() => import('./pages/admin/AdminTransactionsPage'));
+const AdminInboxPage = lazy(() => import('./pages/admin/AdminInboxPage'));
+const AdminTransactionHistoryManagerPage = lazy(() => import('./pages/admin/AdminTransactionHistoryManagerPage'));
 
 // User Portal
-import UserDashboardPage from './pages/user/UserDashboardPage';
-import UserTransferPage from './pages/user/UserTransferPage';
-import UserReceivePage from './pages/user/UserReceivePage';
-import UserLoansPage from './pages/user/UserLoansPage';
-import UserSavingsPage from './pages/user/UserSavingsPage';
-import UserStatementsPage from './pages/user/UserStatementsPage';
-import UserNotificationsPage from './pages/user/UserNotificationsPage';
-import UserProfilePage from './pages/user/UserProfilePage';
-import UserSupportPage from './pages/user/UserSupportPage';
-import UserCardsPage from './pages/user/UserCardsPage';
+const UserDashboardPage = lazy(() => import('./pages/user/UserDashboardPage'));
+const UserTransferPage = lazy(() => import('./pages/user/UserTransferPage'));
+const UserReceivePage = lazy(() => import('./pages/user/UserReceivePage'));
+const UserLoansPage = lazy(() => import('./pages/user/UserLoansPage'));
+const UserSavingsPage = lazy(() => import('./pages/user/UserSavingsPage'));
+const UserStatementsPage = lazy(() => import('./pages/user/UserStatementsPage'));
+const UserNotificationsPage = lazy(() => import('./pages/user/UserNotificationsPage'));
+const UserProfilePage = lazy(() => import('./pages/user/UserProfilePage'));
+const UserSupportPage = lazy(() => import('./pages/user/UserSupportPage'));
+const UserCardsPage = lazy(() => import('./pages/user/UserCardsPage'));
 
 // Auth + Banking context (for protected route logic and loading states)
 import { useAuth } from './context/AuthContext';
@@ -107,40 +107,42 @@ function MainLayout() {
     <div className="flex flex-col min-h-screen bg-[#0D0F14] text-[#F0F4FF]">
       {!hidePublicChrome && <Navbar />}
       <main className={`flex-grow ${!hidePublicChrome ? 'pt-16' : ''}`}>
-        <Routes>
-          {/* ── Public ── */}
-          <Route path="/" element={<HomePage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/security" element={<SecurityPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignUpPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Suspense fallback={<AppLoader message="Loading page…" />}>
+          <Routes>
+            {/* ── Public ── */}
+            <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/security" element={<SecurityPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignUpPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* ── Admin Suite ── */}
-          <Route path="/admin" element={<ProtectedAdminRoute><AdminDashboardPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/users" element={<ProtectedAdminRoute><AdminUsersPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/loans" element={<ProtectedAdminRoute><AdminLoansPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/transactions" element={<ProtectedAdminRoute><AdminTransactionsPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/transaction-manager" element={<ProtectedAdminRoute><AdminTransactionHistoryManagerPage /></ProtectedAdminRoute>} />
-          <Route path="/admin/inbox" element={<ProtectedAdminRoute><AdminInboxPage /></ProtectedAdminRoute>} />
+            {/* ── Admin Suite ── */}
+            <Route path="/admin" element={<ProtectedAdminRoute><AdminDashboardPage /></ProtectedAdminRoute>} />
+            <Route path="/admin/users" element={<ProtectedAdminRoute><AdminUsersPage /></ProtectedAdminRoute>} />
+            <Route path="/admin/loans" element={<ProtectedAdminRoute><AdminLoansPage /></ProtectedAdminRoute>} />
+            <Route path="/admin/transactions" element={<ProtectedAdminRoute><AdminTransactionsPage /></ProtectedAdminRoute>} />
+            <Route path="/admin/transaction-manager" element={<ProtectedAdminRoute><AdminTransactionHistoryManagerPage /></ProtectedAdminRoute>} />
+            <Route path="/admin/inbox" element={<ProtectedAdminRoute><AdminInboxPage /></ProtectedAdminRoute>} />
 
-          {/* ── User Portal ── */}
-          <Route path="/dashboard" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
-          <Route path="/user" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
-          <Route path="/user/dashboard" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
-          <Route path="/transfers" element={<ProtectedUserRoute><UserTransferPage /></ProtectedUserRoute>} />
-          <Route path="/receive" element={<ProtectedUserRoute><UserReceivePage /></ProtectedUserRoute>} />
-          <Route path="/cards" element={<ProtectedUserRoute><UserCardsPage /></ProtectedUserRoute>} />
-          <Route path="/loans" element={<ProtectedUserRoute><UserLoansPage /></ProtectedUserRoute>} />
-          <Route path="/savings" element={<ProtectedUserRoute><UserSavingsPage /></ProtectedUserRoute>} />
-          <Route path="/statements" element={<ProtectedUserRoute><UserStatementsPage /></ProtectedUserRoute>} />
-          <Route path="/notifications" element={<ProtectedUserRoute><UserNotificationsPage /></ProtectedUserRoute>} />
-          <Route path="/profile" element={<ProtectedUserRoute><UserProfilePage /></ProtectedUserRoute>} />
-          <Route path="/support" element={<ProtectedUserRoute><UserSupportPage /></ProtectedUserRoute>} />
+            {/* ── User Portal ── */}
+            <Route path="/dashboard" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
+            <Route path="/user" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
+            <Route path="/user/dashboard" element={<ProtectedUserRoute><UserDashboardPage /></ProtectedUserRoute>} />
+            <Route path="/transfers" element={<ProtectedUserRoute><UserTransferPage /></ProtectedUserRoute>} />
+            <Route path="/receive" element={<ProtectedUserRoute><UserReceivePage /></ProtectedUserRoute>} />
+            <Route path="/cards" element={<ProtectedUserRoute><UserCardsPage /></ProtectedUserRoute>} />
+            <Route path="/loans" element={<ProtectedUserRoute><UserLoansPage /></ProtectedUserRoute>} />
+            <Route path="/savings" element={<ProtectedUserRoute><UserSavingsPage /></ProtectedUserRoute>} />
+            <Route path="/statements" element={<ProtectedUserRoute><UserStatementsPage /></ProtectedUserRoute>} />
+            <Route path="/notifications" element={<ProtectedUserRoute><UserNotificationsPage /></ProtectedUserRoute>} />
+            <Route path="/profile" element={<ProtectedUserRoute><UserProfilePage /></ProtectedUserRoute>} />
+            <Route path="/support" element={<ProtectedUserRoute><UserSupportPage /></ProtectedUserRoute>} />
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
       {!hidePublicChrome && <Footer />}
 

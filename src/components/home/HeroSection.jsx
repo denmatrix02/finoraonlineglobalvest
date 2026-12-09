@@ -2,8 +2,8 @@ import { ArrowRightLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import MoneyExchange from './MoneyExchange';
 import TransferWidget from './TransferWidget';
-import heroDottedPattern from '../../assets/hero_dotted pattern.png';
-import abstractDesignDotted from '../../assets/Abstract Design-dotted.png';
+import heroDottedPattern from '../../assets/hero_dotted pattern.webp';
+import abstractDesignDotted from '../../assets/Abstract Design-dotted.webp';
 
 const TRANSACTIONS = [
   {

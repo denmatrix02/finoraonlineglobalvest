@@ -18,7 +18,7 @@ import {
   UserPlus,
   UserMinus,
 } from 'lucide-react';
-import adminDashboardImg from '../../assets/ADMIN DASHBOARD.jpg';
+import adminDashboardImg from '../../assets/ADMIN DASHBOARD.webp';
 import { FUNDING_SOURCES } from '../../utils/transactionDisplay';
 
 export default function AdminDashboardPage() {

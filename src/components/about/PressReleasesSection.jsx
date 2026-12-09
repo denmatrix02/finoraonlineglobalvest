@@ -1,7 +1,7 @@
-import press1 from '../../assets/press_release1.png';
-import press2 from '../../assets/pressrelease2.png';
-import press3 from '../../assets/pressrelease3.png';
-import press4 from '../../assets/pressrelease4.png';
+import press1 from '../../assets/press_release1.webp';
+import press2 from '../../assets/pressrelease2.webp';
+import press3 from '../../assets/pressrelease3.webp';
+import press4 from '../../assets/pressrelease4.webp';
 
 const pressItems = [
   {

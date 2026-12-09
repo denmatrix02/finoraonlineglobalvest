@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import signUpPattern from '../assets/Sign Up.png';
+import signUpPattern from '../assets/Sign Up.webp';
 
 export default function SignUpPage() {
   const [firstName, setFirstName] = useState('');

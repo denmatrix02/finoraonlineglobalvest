@@ -1,5 +1,5 @@
-import missionImg from '../../assets/mission.png';
-import visionImg from '../../assets/vision.png';
+import missionImg from '../../assets/mission.webp';
+import visionImg from '../../assets/vision.webp';
 
 export default function MissionVisionSection() {
   return (
